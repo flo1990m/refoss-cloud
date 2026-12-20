@@ -13,6 +13,7 @@ import uuid
 import aiohttp
 import paho.mqtt.client as mqtt
 
+from .channels import togglex_payload
 from .const import (
     API_BASE,
     API_SECRET,
@@ -512,17 +513,12 @@ class RefossApi:
             timeout=5,
         )
 
-    async def async_set_switch(self, device_uuid, onoff):
+    async def async_set_switch(self, device_uuid, onoff, channel=0):
         return await self.async_request(
             device_uuid,
             "Appliance.Control.ToggleX",
             method="SET",
-            payload={
-                "togglex": {
-                    "channel": 0,
-                    "onoff": 1 if onoff else 0,
-                }
-            },
+            payload=togglex_payload(channel, onoff),
         )
 
     async def async_disconnect(self):

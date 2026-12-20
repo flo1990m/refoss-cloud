@@ -71,6 +71,17 @@
         "name": "Energieverbrauch heute"
       }
     },
+    "switch": {
+      "main": {
+        "name": "Hauptschalter"
+      },
+      "outlet": {
+        "name": "Steckdose {channel}"
+      },
+      "usb": {
+        "name": "USB"
+      }
+    },
     "binary_sensor": {
       "connection": {
         "name": "Verbindung"

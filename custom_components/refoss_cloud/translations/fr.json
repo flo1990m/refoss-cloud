@@ -71,6 +71,17 @@
         "name": "Énergie aujourd’hui"
       }
     },
+    "switch": {
+      "main": {
+        "name": "Général"
+      },
+      "outlet": {
+        "name": "Prise {channel}"
+      },
+      "usb": {
+        "name": "USB"
+      }
+    },
     "binary_sensor": {
       "connection": {
         "name": "Connexion"

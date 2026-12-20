@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
+from .channels import apply_togglex
 from .const import (
     DEVICE_DISCOVERY_INTERVAL,
     DOMAIN,
@@ -253,6 +254,7 @@ class RefossCoordinator(DataUpdateCoordinator):
             self.states[device_uuid] = {
                 "online": False,
                 "onoff": None,
+                "channels": {},
                 "power": 0 if known_electricity else None,
                 "voltage": None,
                 "current": 0 if known_electricity else None,
@@ -278,11 +280,8 @@ class RefossCoordinator(DataUpdateCoordinator):
                 online = system.get("online", {})
                 state["online"] = online.get("status") == 1
                 digest = all_data.get("digest", {})
-                togglex = digest.get("togglex")
 
-                if isinstance(togglex, list) and togglex:
-                    state["onoff"] = bool(togglex[0].get("onoff", 0))
-
+                if 0 in apply_togglex(state, digest.get("togglex")):
                     if (
                         state["onoff"] is False
                         and state.get("supports_electricity") is True
@@ -443,12 +442,13 @@ class RefossCoordinator(DataUpdateCoordinator):
         state = self._ensure_state(device_uuid)
 
         if namespace == "Appliance.Control.ToggleX":
-            togglex = message.get("payload", {}).get("togglex")
+            changed = apply_togglex(state, message.get("payload", {}).get("togglex"))
 
-            if isinstance(togglex, list) and togglex:
-                onoff = bool(togglex[0].get("onoff", 0))
-                state["onoff"] = onoff
+            if changed:
                 state["online"] = True
+
+            if 0 in changed:
+                onoff = changed[0]
 
                 if not onoff and state.get("supports_electricity") is True:
                     state["power"] = 0
@@ -461,22 +461,23 @@ class RefossCoordinator(DataUpdateCoordinator):
 
         self.async_set_updated_data(self.states)
 
-    async def async_set_switch(self, device_uuid, value):
+    async def async_set_switch(self, device_uuid, value, channel=0):
         try:
-            response = await self.api.async_set_switch(device_uuid, value)
+            response = await self.api.async_set_switch(device_uuid, value, channel)
         except RefossAuthError:
             self.entry.async_start_reauth(self.hass)
             raise
 
         if response is not None:
             state = self._ensure_state(device_uuid)
-            state["onoff"] = bool(value)
+            apply_togglex(state, {"channel": channel, "onoff": 1 if value else 0})
 
-            if not value and state.get("supports_electricity") is True:
+            # Electricity readings follow the main switch (channel 0).
+            if channel == 0 and not value and state.get("supports_electricity") is True:
                 state["power"] = 0
                 state["current"] = 0
 
-            elif value and state.get("supports_electricity") is True:
+            elif channel == 0 and value and state.get("supports_electricity") is True:
                 self.hass.async_create_task(
                     self._async_update_electricity_now(device_uuid)
                 )
